@@ -35,7 +35,7 @@ foreach ($icon in @{ 'icon-512' = 512; 'icon-192' = 192; 'apple-touch-icon' = 18
 $big.Dispose()
 
 # Art inside the app: drawn at triple size, then saved as WebP to keep the download small
-foreach ($art in @{ start = '375,262'; win = '375,262'; disc = '112,112'; night = '560,176' }.GetEnumerator()) {
+foreach ($art in @{ start = '900,262'; win = '900,262'; disc = '112,112'; night = '560,176' }.GetEnumerator()) {
   Shoot $art.Key $art.Value 3 "$temp\art.png"
   $data = [Convert]::ToBase64String([IO.File]::ReadAllBytes("$temp\art.png"))
   Set-Content "$temp\webp.html" @"

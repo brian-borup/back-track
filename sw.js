@@ -1,5 +1,5 @@
 // Bump this version whenever app files change so phones pick up the update.
-const CACHE = 'back-track-v7';
+const CACHE = 'back-track-v8';
 const FILES = [
   './',
   'index.html',
@@ -17,7 +17,10 @@ const FILES = [
 ];
 
 self.addEventListener('install', (event) => {
-  event.waitUntil(caches.open(CACHE).then((cache) => cache.addAll(FILES)));
+  event.waitUntil(caches.open(CACHE).then((cache) => cache.addAll(
+    // Skip the browser's own cache, which could still hold older copies.
+    FILES.map((file) => new Request(file, { cache: 'reload' })),
+  )));
   self.skipWaiting();
 });
 
@@ -29,21 +32,16 @@ self.addEventListener('activate', (event) => {
   );
 });
 
-// Serve the app's own files from the cache straight away (works offline), and
-// refresh the cache in the background when the network is available. Music
-// and artwork from Apple go straight to the network.
+// Serve the app's own files from the cache (works offline). They only change
+// when a new version above is installed, all together, so a page never runs with
+// a mix of old and new files. Music and artwork from Apple go to the network.
+const LOCAL = ['localhost', '127.0.0.1'].includes(location.hostname);
+
 self.addEventListener('fetch', (event) => {
   if (event.request.method !== 'GET' || new URL(event.request.url).origin !== location.origin) return;
-  event.respondWith(
-    caches.open(CACHE).then(async (cache) => {
-      const cached = await cache.match(event.request, { ignoreSearch: true });
-      const network = fetch(event.request)
-        .then((response) => {
-          if (response.ok) cache.put(event.request, response.clone());
-          return response;
-        })
-        .catch(() => cached);
-      return cached || network;
-    })
-  );
+  const fromCache = async () => (await caches.open(CACHE)).match(event.request, { ignoreSearch: true });
+  event.respondWith(LOCAL
+    // While developing, always show the latest files.
+    ? fetch(event.request).catch(fromCache)
+    : fromCache().then((cached) => cached || fetch(event.request)));
 });

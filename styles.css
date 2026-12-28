@@ -1,45 +1,26 @@
-/* Colours come from the neon art (tools/art/art.html). */
+/* Colours come from the neon art (tools/art/art.html). The app is always dark,
+   whatever the phone is set to, so it matches the art. */
 :root {
-  --bg: #f7f2ff;
-  --surface: #ffffff;
-  --surface-2: #ebe2fb;
-  --text: #1c0b45;
-  --muted: #6a5a8c;
-  --border: #dccdf5;
-  --primary: #2fd6ff;        /* the arrow's neon blue, for filled highlights */
+  --bg: #120a24;
+  --surface: #1e1040;
+  --surface-2: #2e1a5c;
+  --text: #f7f0ff;
+  --muted: #b3a1dc;
+  --border: #46287f;
+  --primary: #2fd6ff;        /* the arrow's neon blue, for highlights */
   --primary-text: #06182b;   /* dark navy reads well on the blue */
-  --line: #0891b2;           /* the same blue for outlines, deep enough to see on white */
-  --link: #0e7490;           /* and for text */
-  --glow: 0 4px 14px rgb(8 145 178 / 0.28);
+  --link: #5fdcff;
+  --glow: 0 0 16px rgb(47 214 255 / 0.45);
   --pink: #ff3d9a;           /* the sign's pink */
   --pink-text: #2a0015;      /* dark plum reads well on the pink */
-  --pink-glow: 0 4px 14px rgb(219 39 119 / 0.28);
-  --title-glow: none;
-  --accent: #c2410c;         /* sunset orange for years and scores */
+  --pink-glow: 0 0 16px rgb(255 61 154 / 0.45);
+  --title-glow: 0 0 14px rgb(255 47 160 / 0.9), 0 0 34px rgb(255 47 160 / 0.5);
+  --accent: #ffb84d;         /* sunset orange for years and scores */
   --sunset: linear-gradient(#ffd84a, #ff8a3c 55%, #ff4f9e);
-  --good: #0f8a5f;
-  --bad: #dc2626;
+  --good: #3df5a5;
+  --bad: #ff5a6e;
   --radius: 16px;
-  color-scheme: light dark;
-}
-
-@media (prefers-color-scheme: dark) {
-  :root {
-    --bg: #120a24;
-    --surface: #1e1040;
-    --surface-2: #2e1a5c;
-    --text: #f7f0ff;
-    --muted: #b3a1dc;
-    --border: #46287f;
-    --line: #2fd6ff;
-    --link: #5fdcff;
-    --glow: 0 0 16px rgb(47 214 255 / 0.45);
-    --pink-glow: 0 0 16px rgb(255 61 154 / 0.45);
-    --title-glow: 0 0 14px rgb(255 47 160 / 0.9), 0 0 34px rgb(255 47 160 / 0.5);
-    --accent: #ffb84d;
-    --good: #3df5a5;
-    --bad: #ff5a6e;
-  }
+  color-scheme: dark;
 }
 
 * { box-sizing: border-box; }
@@ -87,27 +68,33 @@ button:disabled { opacity: 0.45; cursor: default; }
 main { padding: 0 16px 24px; max-width: 560px; margin: 0 auto; display: grid; gap: 14px; }
 
 /* Setup */
-/* The neon sign is always at night, so the header stays dark in light mode.
+/* The art's height follows the screen's, and its scenery fills the width: the
+   image is much wider than its middle, so phones simply crop the sides.
    It reaches up behind the phone's status bar. */
 .hero {
   margin: calc(-1 * env(safe-area-inset-top)) 0 14px;
-  padding: env(safe-area-inset-top) 0 18px;
-  border-radius: 0 0 28px 28px;
-  background: linear-gradient(#12063a, #120a24 40%);
+  padding: env(safe-area-inset-top) 0 12px;
+  background: linear-gradient(#12063a, var(--bg) 40%);
   text-align: center;
 }
 .hero h1 { margin: 0; }
-.hero img { display: block; width: 100%; max-width: 560px; height: auto; margin: 0 auto; }
-.hero .tagline { color: #c9bfe3; }
+.hero img {
+  display: block;
+  width: 100%;
+  height: clamp(160px, 27vh, 240px);
+  height: clamp(160px, 27svh, 240px);
+  object-fit: cover;
+}
 .tagline { margin: 0; color: var(--muted); }
 
-/* On wider screens, carry the sky and horizon on either side of the art
-   (391px tall at its full width) and blend its edges into them. */
-@media (min-width: 561px) {
-  .hero { background: linear-gradient(#12063a, #5a1893 275px, #1c0846 276px, #120a24 391px); }
+/* Wider than the art: keep it whole and fade its sides into the page. */
+@media (min-width: 760px) {
   .hero img {
-    -webkit-mask-image: linear-gradient(to right, transparent, #000 7%, #000 93%, transparent);
-    mask-image: linear-gradient(to right, transparent, #000 7%, #000 93%, transparent);
+    width: auto;
+    max-width: 100%;
+    margin: 0 auto;
+    -webkit-mask-image: linear-gradient(to right, transparent, #000 20%, #000 80%, transparent);
+    mask-image: linear-gradient(to right, transparent, #000 20%, #000 80%, transparent);
   }
 }
 
@@ -170,13 +157,11 @@ input[type="text"], input[type="number"], select {
 .era select { color: var(--text); font-weight: 600; }
 
 /* Turn */
-@media (prefers-color-scheme: dark) {
-  /* Night sky at the top, fading into the page */
-  #playScreen {
-    margin-top: calc(-1 * env(safe-area-inset-top));
-    padding-top: env(safe-area-inset-top);
-    background: linear-gradient(#250c5e, var(--bg) 340px);
-  }
+/* Night sky at the top, fading into the page */
+#playScreen {
+  margin-top: calc(-1 * env(safe-area-inset-top));
+  padding-top: env(safe-area-inset-top);
+  background: linear-gradient(#250c5e, var(--bg) 340px);
 }
 .topbar { display: flex; align-items: center; justify-content: space-between; padding: 8px 8px 0; }
 .topbar .ghost {
@@ -213,14 +198,14 @@ input[type="text"], input[type="number"], select {
   font-size: 0.9rem;
   border: 2px solid var(--border);
 }
-.scoreboard li.current { border-color: var(--line); }
+.scoreboard li.current { border-color: var(--primary); }
 .scoreboard .pts { color: var(--accent); font-variant-numeric: tabular-nums; }
 /* Same red as the outline on a wrongly placed song */
 .missed { color: var(--bad); font-weight: 600; font-variant-numeric: tabular-nums; }
 
 .turn-label { margin: 0; text-align: center; font-size: 1.6rem; font-weight: 800; letter-spacing: -0.01em; text-shadow: var(--title-glow); }
 
-/* A strip of the night scene, dark in both modes like the art */
+/* A strip of the night scene */
 .song-card {
   display: grid;
   grid-template-columns: 112px 1fr;
@@ -341,7 +326,7 @@ input[type="text"], input[type="number"], select {
   font-weight: 600;
   font-size: 0.9rem;
 }
-.slot[aria-pressed="true"] { border-style: solid; border-color: var(--line); background: rgb(47 214 255 / 0.14); color: var(--text); box-shadow: var(--glow); }
+.slot[aria-pressed="true"] { border-style: solid; border-color: var(--primary); background: rgb(47 214 255 / 0.14); color: var(--text); box-shadow: var(--glow); }
 .timeline.locked .slot { display: none; }
 
 /* Guess the year */
@@ -390,10 +375,9 @@ input[type="text"], input[type="number"], select {
 /* Winner */
 .hero .winner {
   padding: 0 16px;
-  color: #fff;
   font-size: 2.2rem;
   overflow-wrap: anywhere;
-  text-shadow: 0 0 14px rgb(255 47 160 / 0.9), 0 0 34px rgb(255 47 160 / 0.5);
+  text-shadow: var(--title-glow);
 }
 .standings { list-style: none; margin: 0 0 8px; padding: 0; display: grid; gap: 6px; text-align: left; }
 .standings > li { border: 1px solid var(--border); border-radius: 12px; background: var(--surface); }
@@ -429,7 +413,7 @@ input[type="text"], input[type="number"], select {
 /* Tap a card to hear it; while it plays, its cover becomes a stop button. */
 .tl-card.playable { cursor: pointer; user-select: none; -webkit-user-select: none; }
 .playable .cover { position: relative; padding: 0; overflow: hidden; }
-.playable.playing { border-color: var(--line); box-shadow: var(--glow); }
+.playable.playing { border-color: var(--primary); box-shadow: var(--glow); }
 .playable.playing .cover::before {
   content: "";
   position: absolute;

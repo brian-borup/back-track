@@ -36,22 +36,23 @@ function neon(d, width, filled, tube = '#2fd6ff') {
     + line('#fff', width * 0.34, 'opacity=".9"');
 }
 
-function stars(width, height, count) {
+function stars(width, height, count, unit = width) {
   let x = 7;
   let out = '';
   for (let i = 0; i < count; i++) {
     x = (x * 73 + 41) % 997;
     const y = (x * 31 + i * 57) % 997;
-    out += `<circle cx="${x / 997 * width}" cy="${y / 997 * height}" r="${width / 512 * (i % 3 ? 1.1 : 1.9)}" fill="#fff" opacity="${0.35 + (i % 4) * 0.15}"/>`;
+    out += `<circle cx="${x / 997 * width}" cy="${y / 997 * height}" r="${unit / 512 * (i % 3 ? 1.1 : 1.9)}" fill="#fff" opacity="${0.35 + (i % 4) * 0.15}"/>`;
   }
   return out;
 }
 
-function grid(width, height, horizon) {
+function grid(width, height, horizon, unit = width) {
   let d = '';
-  for (let i = -12; i <= 12; i++) d += `M${width / 2 + i * width / 14} ${horizon}L${width / 2 + i * width / 2.6} ${height}`;
+  const n = Math.ceil(12 * width / unit);
+  for (let i = -n; i <= n; i++) d += `M${width / 2 + i * unit / 14} ${horizon}L${width / 2 + i * unit / 2.6} ${height}`;
   for (let i = 0; i < 7; i++) d += `M0 ${horizon + (height - horizon) * (i / 7) ** 2}H${width}`;
-  return `<path d="${d}" stroke="#c43bd8" fill="none" stroke-width="${width / 290}" opacity=".75"/>`;
+  return `<path d="${d}" stroke="#c43bd8" fill="none" stroke-width="${unit / 290}" opacity=".75"/>`;
 }
 
 // A record whose label is a setting sun.
@@ -85,16 +86,17 @@ function icon() {
   </svg>`;
 }
 
-// The full-width scene at the top of a screen. Ends in the app's dark
+// The scene at the top of a screen. The content sits in the middle 375, and the
+// scenery carries on to both sides for wider screens. Ends in the app's
 // background colour so it runs into the page below.
 function scene(content) {
-  return `<svg width="375" height="262" viewBox="0 0 375 262">
+  return `<svg width="900" height="262" viewBox="0 0 900 262">
     <defs>${blur('glow', 5)}${blur('sign', 6)}
       <linearGradient id="sky" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#12063a"/><stop offset=".704" stop-color="#5a1893"/><stop offset=".706" stop-color="#1c0846"/><stop offset="1" stop-color="#120a24"/></linearGradient>
       <linearGradient id="fade" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#120a24" stop-opacity="0"/><stop offset="1" stop-color="#120a24"/></linearGradient></defs>
-    <rect width="375" height="262" fill="url(#sky)"/>${stars(375, 170, 46)}${grid(375, 275, 185)}
-    <rect y="206" width="375" height="56" fill="url(#fade)"/>
-    ${content}
+    <rect width="900" height="262" fill="url(#sky)"/>${stars(900, 170, 100, 375)}${grid(900, 275, 185, 375)}
+    <rect y="206" width="900" height="56" fill="url(#fade)"/>
+    <g transform="translate(262.5 0)">${content}</g>
   </svg>`;
 }
 
