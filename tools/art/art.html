@@ -1,0 +1,136 @@
+<!doctype html>
+<!-- Source for the app icon and all the art in the app. render.ps1 opens this
+     page as art.html#icon, #start and so on (see the end of the script) and
+     saves what it draws. The lettering font only has to load here: the app
+     itself uses the saved images. -->
+<html>
+<head>
+<meta charset="utf-8">
+<link href="https://fonts.googleapis.com/css2?family=Yellowtail&display=block" rel="stylesheet">
+<style>
+  body { margin: 0; }
+  svg { display: block; }
+</style>
+</head>
+<body>
+<script>
+// A point at distance r and angle deg (clockwise from 3 o'clock) from the centre c.
+const at = (c, r, deg) => {
+  const a = deg * Math.PI / 180;
+  return `${(c[0] + r * Math.cos(a)).toFixed(1)} ${(c[1] + r * Math.sin(a)).toFixed(1)}`;
+};
+// An arc running counter-clockwise, i.e. the way a record spins backwards.
+const backArc = (c, r, from, to) =>
+  `M${at(c, r, from)}A${r} ${r} 0 ${(from - to + 360) % 360 > 180 ? 1 : 0} 0 ${at(c, r, to)}`;
+const arrowHead = (c, r, deg, length, halfWidth) =>
+  `M${at(c, r, deg - length)}L${at(c, r + halfWidth, deg)}L${at(c, r - halfWidth, deg)}Z`;
+
+const blur = (id, amount) =>
+  `<filter id="${id}" x="-60%" y="-60%" width="220%" height="220%"><feGaussianBlur stdDeviation="${amount}"/></filter>`;
+
+// A neon tube: soft glow, coloured tube, hot white centre.
+function neon(d, width, filled, tube = '#2fd6ff') {
+  const line = (colour, w, extra = '') => `<path d="${d}" fill="${filled && colour !== '#fff' ? colour : 'none'}"
+    stroke="${colour}" stroke-width="${w}" stroke-linecap="round" stroke-linejoin="round" ${extra}/>`;
+  return line(tube, width * 1.9, 'filter="url(#glow)" opacity=".85"') + line(tube, width)
+    + line('#fff', width * 0.34, 'opacity=".9"');
+}
+
+function stars(width, height, count) {
+  let x = 7;
+  let out = '';
+  for (let i = 0; i < count; i++) {
+    x = (x * 73 + 41) % 997;
+    const y = (x * 31 + i * 57) % 997;
+    out += `<circle cx="${x / 997 * width}" cy="${y / 997 * height}" r="${width / 512 * (i % 3 ? 1.1 : 1.9)}" fill="#fff" opacity="${0.35 + (i % 4) * 0.15}"/>`;
+  }
+  return out;
+}
+
+function grid(width, height, horizon) {
+  let d = '';
+  for (let i = -12; i <= 12; i++) d += `M${width / 2 + i * width / 14} ${horizon}L${width / 2 + i * width / 2.6} ${height}`;
+  for (let i = 0; i < 7; i++) d += `M0 ${horizon + (height - horizon) * (i / 7) ** 2}H${width}`;
+  return `<path d="${d}" stroke="#c43bd8" fill="none" stroke-width="${width / 290}" opacity=".75"/>`;
+}
+
+// A record whose label is a setting sun.
+function record(c, r) {
+  const [x, y] = c;
+  const s = r * 0.53;
+  const grooves = Array.from({ length: 8 }, (_, i) =>
+    `<circle cx="${x}" cy="${y}" r="${r * (0.6 + 0.36 * i / 7)}" fill="none" stroke="#5b2f9c" stroke-width="${r / 130}" opacity="${i % 4 ? 0.8 : 0.28}"/>`).join('');
+  const wedge = (deg, half) => `<path d="M${c}L${at(c, r * 1.2, deg - half)}L${at(c, r * 1.2, deg + half)}Z"/>`;
+  const slits = [0.12, 0.3, 0.47, 0.63, 0.78].map((k, i) =>
+    `<rect x="${x - s}" y="${y + s * k}" width="${2 * s}" height="${s * (0.045 + i * 0.017)}" fill="#000"/>`).join('');
+  return `<defs>
+      <clipPath id="disc"><circle cx="${x}" cy="${y}" r="${r}"/></clipPath>
+      ${blur('sheen', r / 16)}
+      <linearGradient id="sun" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#ffd84a"/><stop offset=".5" stop-color="#ff8a3c"/><stop offset="1" stop-color="#ff2f92"/></linearGradient>
+      <mask id="slits"><rect x="${x - s}" y="${y - s}" width="${2 * s}" height="${2 * s}" fill="#fff"/>${slits}</mask>
+    </defs>
+    <circle cx="${x}" cy="${y}" r="${r}" fill="#0a0418"/>${grooves}
+    <g clip-path="url(#disc)"><g filter="url(#sheen)" fill="#ff6ad5" opacity=".22">${wedge(-125, 13)}${wedge(55, 13)}</g></g>
+    <circle cx="${x}" cy="${y}" r="${r}" fill="none" stroke="#ff4fc3" stroke-width="${r * 0.03}"/>
+    <circle cx="${x}" cy="${y}" r="${s}" fill="url(#sun)" mask="url(#slits)"/>`;
+}
+
+// Everything that matters stays inside the middle 80%, so Android can crop it to a circle.
+function icon() {
+  const c = [256, 246];
+  return `<svg width="512" height="512" viewBox="0 0 512 512">
+    <defs>${blur('glow', 11)}<linearGradient id="sky" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#12063a"/><stop offset=".73" stop-color="#4b1487"/><stop offset=".732" stop-color="#1a0742"/><stop offset="1" stop-color="#12052e"/></linearGradient></defs>
+    <rect width="512" height="512" fill="url(#sky)"/>${stars(512, 340, 40)}${grid(512, 512, 374)}
+    ${record(c, 138)}${neon(backArc(c, 180, 322, 68), 17)}${neon(arrowHead(c, 180, 69, 16, 26), 9, true)}
+  </svg>`;
+}
+
+// The full-width scene at the top of a screen. Ends in the app's dark
+// background colour so it runs into the page below.
+function scene(content) {
+  return `<svg width="375" height="262" viewBox="0 0 375 262">
+    <defs>${blur('glow', 5)}${blur('sign', 6)}
+      <linearGradient id="sky" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#12063a"/><stop offset=".704" stop-color="#5a1893"/><stop offset=".706" stop-color="#1c0846"/><stop offset="1" stop-color="#120a24"/></linearGradient>
+      <linearGradient id="fade" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#120a24" stop-opacity="0"/><stop offset="1" stop-color="#120a24"/></linearGradient></defs>
+    <rect width="375" height="262" fill="url(#sky)"/>${stars(375, 170, 46)}${grid(375, 275, 185)}
+    <rect y="206" width="375" height="56" fill="url(#fade)"/>
+    ${content}
+  </svg>`;
+}
+
+function start() {
+  const c = [187.5, 112];
+  const words = (attrs) => `<text x="187" y="218" ${attrs}>Back Track</text>`;
+  return scene(`${record(c, 78)}${neon(backArc(c, 97, 20, 182), 7)}${neon(arrowHead(c, 97, 183, 13, 13), 4, true)}
+    <g font-family="Yellowtail" font-size="80" text-anchor="middle" transform="rotate(-6 187 200)">
+      ${words('fill="#ff2fa0" stroke="#ff2fa0" stroke-width="9" filter="url(#sign)"')}
+      ${words('fill="#fff" stroke="#ff4fb4" stroke-width="2.4" paint-order="stroke"')}
+    </g>`);
+}
+
+// The winner screen: a neon trophy in front of the record.
+function win() {
+  const c = [187.5, 116];
+  const cup = 'M154 62H221V104C221 130 207 144 187.5 144C168 144 154 130 154 104Z';
+  const handles = 'M154 76H132C130 104 140 118 159 121M221 76H243C245 104 235 118 216 121';
+  const foot = 'M187.5 144V170M170 170H205L211 190H164Z';
+  const star = 'M' + Array.from({ length: 10 }, (_, i) => at([187.5, 101], i % 2 ? 8 : 19, i * 36 - 90)).join('L') + 'Z';
+  return scene(`${record(c, 92)}
+    <path d="${cup}${foot}" fill="#12063a" opacity=".72"/>
+    ${neon(cup + handles + foot, 5.5)}${neon(star, 3, true, '#ffb13d')}`);
+}
+
+// The spinning record on the game screen. The app rounds off the corners.
+const disc = () => `<svg width="112" height="112" viewBox="0 0 112 112"><rect width="112" height="112" fill="#0a0418"/>${record([56, 56], 55.1)}</svg>`;
+
+// The strip of night sky behind that record.
+const night = () => `<svg width="560" height="176" viewBox="0 0 560 176">
+    <defs><linearGradient id="sky" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#160845"/><stop offset=".71" stop-color="#4f168a"/><stop offset=".715" stop-color="#1c0846"/><stop offset="1" stop-color="#150833"/></linearGradient></defs>
+    <rect width="560" height="176" fill="url(#sky)"/>${stars(560, 62, 30)}<g opacity=".6">${grid(560, 176, 125)}</g>
+  </svg>`;
+
+const art = { icon, start, win, disc, night };
+document.body.innerHTML = art[location.hash.slice(1)]();
+</script>
+</body>
+</html>

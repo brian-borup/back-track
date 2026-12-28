@@ -7,7 +7,7 @@ const root = __dirname;
 const port = process.env.PORT || 8081;
 const types = {
   '.html': 'text/html', '.css': 'text/css', '.js': 'text/javascript',
-  '.webmanifest': 'application/manifest+json', '.png': 'image/png', '.json': 'application/json',
+  '.webmanifest': 'application/manifest+json', '.png': 'image/png', '.webp': 'image/webp', '.json': 'application/json',
 };
 
 http.createServer((req, res) => {

@@ -1,5 +1,5 @@
 // Bump this version whenever app files change so phones pick up the update.
-const CACHE = 'back-track-v6';
+const CACHE = 'back-track-v7';
 const FILES = [
   './',
   'index.html',
@@ -10,6 +10,10 @@ const FILES = [
   'icons/icon-192.png',
   'icons/icon-512.png',
   'icons/apple-touch-icon.png',
+  'icons/start.webp',
+  'icons/win.webp',
+  'icons/disc.webp',
+  'icons/night.webp',
 ];
 
 self.addEventListener('install', (event) => {

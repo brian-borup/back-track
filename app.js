@@ -39,6 +39,9 @@ const els = {
   timelinePanel: $('#timelinePanel'),
   timelineTitle: $('#timelineTitle'),
   timeline: $('#timeline'),
+  missedPanel: $('#missedPanel'),
+  missedTitle: $('#missedTitle'),
+  missedList: $('#missedList'),
   guessPanel: $('#guessPanel'),
   guessList: $('#guessList'),
   resultLabel: $('#resultLabel'),
@@ -72,7 +75,9 @@ const MODE_HELP = {
 // ---- State ----
 // settings: { players: [name], mode: 'timeline' | 'year', length: { timeline, year }, from, to }
 // game (while playing): {
-//   mode, target, players: [{ name, cards: [songIndex], score, missed }],
+//   mode, target, players: [{ name, cards: [songIndex], score, missed,
+//     wrong: [songIndex], scored: [songIndex], guessed: { songIndex: year } }],
+//     (scored and guessed are for Guess the year)
 //   deck: [songIndex], turn, round, current: songIndex, minYear, maxYear,
 //   phase: 'guess' | 'reveal', slot, guesses: [year | null], result, over,
 //   lastRound: { left: turns still to play, by: player who reached the target } }
@@ -118,23 +123,61 @@ const media = new Map();
 // The same results once they've arrived, so a tap can use them without waiting.
 const ready = new Map();
 
+const LOOKUP = 'https://itunes.apple.com/lookup?country=US&entity=song&id=';
+const artUrl = (hit) => (hit.artworkUrl100 ? hit.artworkUrl100.replace('100x100', '300x300') : '');
+
 function getMedia(i) {
   if (!media.has(i)) {
-    const request = fetch(`https://itunes.apple.com/lookup?country=US&entity=song&id=${song(i).id}`)
+    const request = fetch(LOOKUP + song(i).id)
       .then((res) => (res.ok ? res.json() : Promise.reject(new Error(`HTTP ${res.status}`))))
       .then((data) => {
         const hit = data.results.find((r) => r.kind === 'song') || {};
         const m = {
           preview: hit.previewUrl || '',
-          art: hit.artworkUrl100 ? hit.artworkUrl100.replace('100x100', '300x300') : '',
+          art: artUrl(hit),
         };
         ready.set(i, m);
+        setCover(i, m.art);
         return m;
       });
     request.catch(() => media.delete(i)); // let a later attempt retry
     media.set(i, request);
   }
   return media.get(i);
+}
+
+// Cover art for the timeline cards: song index -> image URL ('' if there is none).
+const covers = new Map();
+const coversLoading = new Set();
+
+function setCover(i, url) {
+  covers.set(i, url);
+  for (const el of $$(`.cover[data-song="${i}"]`)) showCover(el, url);
+}
+
+function showCover(el, url) {
+  if (url) el.style.backgroundImage = `url("${url}")`;
+}
+
+// Fetch any covers we don't have yet in a single request, since Apple limits
+// how often the lookup can be called.
+function loadCovers(songs) {
+  const missing = songs.filter((i) => !covers.has(i) && !coversLoading.has(i));
+  if (!missing.length) return;
+  missing.forEach((i) => coversLoading.add(i));
+  fetch(LOOKUP + missing.map((i) => song(i).id).join(','))
+    .then((res) => (res.ok ? res.json() : Promise.reject(new Error(`HTTP ${res.status}`))))
+    .then((data) => {
+      const byId = new Map(data.results.map((r) => [r.trackId, r]));
+      for (const i of missing) {
+        const hit = byId.get(song(i).id) || {};
+        // The clip comes with it, so the song can start straight from a tap later.
+        if (hit.previewUrl && !ready.has(i)) ready.set(i, { preview: hit.previewUrl, art: artUrl(hit) });
+        setCover(i, artUrl(hit));
+      }
+    })
+    .catch(() => { /* the card keeps its plain square; try again next time it's drawn */ })
+    .finally(() => missing.forEach((i) => coversLoading.delete(i)));
 }
 
 // A tenth of a second of silence, as a WAV file.
@@ -273,9 +316,66 @@ els.audio.addEventListener('timeupdate', () => {
   els.progressBar.style.width = duration ? `${(currentTime / duration) * 100}%` : '0';
 });
 
+// ---- Replaying songs on the winner screen ----
+// This has its own player, so it never touches the game's play button.
+
+const replay = new Audio();
+let replayCard = null; // the card whose song is playing or loading
+
+function markPlaying(card, playing) {
+  const cover = card.querySelector('.cover');
+  card.classList.toggle('playing', playing);
+  cover.setAttribute('aria-label', `${playing ? 'Stop' : 'Play'} ${song(+cover.dataset.song).title}`);
+}
+
+function stopReplay() {
+  if (!replayCard) return;
+  markPlaying(replayCard, false);
+  replayCard = null;
+  replay.pause();
+}
+
+function replayFailed(card) {
+  if (replayCard !== card) return;
+  stopReplay();
+  card.querySelector('.a').textContent = 'Couldn\'t play this song. Tap to try again.';
+}
+
+// Play a card's song, stopping any other. Tapping the one that's playing stops it.
+function toggleReplay(card, i) {
+  const wasPlaying = replayCard === card;
+  stopReplay();
+  if (wasPlaying) return;
+  replayCard = card;
+  markPlaying(card, true);
+
+  const start = (m) => {
+    if (replayCard !== card) return; // stopped or switched while loading
+    if (!m.preview) { replayFailed(card); return; }
+    if ('mediaSession' in navigator && window.MediaMetadata) {
+      navigator.mediaSession.metadata = new MediaMetadata({ title: song(i).title, artist: song(i).artist });
+    }
+    replay.src = m.preview;
+    replay.play().catch((e) => { if (e.name !== 'AbortError') replayFailed(card); });
+  };
+  const known = ready.get(i);
+  if (known && known.preview) { start(known); return; }
+  // Not fetched yet: unlock the player during this tap, as unlockAudio does.
+  replay.src = SILENCE;
+  replay.play().catch(() => {});
+  getMedia(i).then(start).catch(() => replayFailed(card));
+}
+
+const replayingSong = () => replayCard && replay.getAttribute('src') !== SILENCE;
+replay.addEventListener('ended', () => { if (replayingSong()) stopReplay(); });
+// Paused from the lock screen or headphones
+replay.addEventListener('pause', () => { if (replayingSong() && replay.paused) stopReplay(); });
+replay.addEventListener('error', () => { if (replayingSong()) replayFailed(replayCard); });
+
 // ---- Setup screen ----
 
 function show(screen) {
+  stopReplay();
   for (const s of [els.setupScreen, els.playScreen, els.winScreen]) s.hidden = s !== screen;
   window.scrollTo(0, 0);
 }
@@ -384,7 +484,7 @@ function startGame() {
     mode: settings.mode,
     target: settings.length[settings.mode],
     // In the timeline game everyone starts with one card already face up.
-    players: settings.players.map((name) => ({ name, cards: settings.mode === 'timeline' ? [deck.pop()] : [], score: 0, missed: 0 })),
+    players: settings.players.map((name) => ({ name, cards: settings.mode === 'timeline' ? [deck.pop()] : [], score: 0, missed: 0, wrong: [], scored: [], guessed: {} })),
     deck,
     turn: 0,
     round: 1,
@@ -467,13 +567,17 @@ function renderPlay() {
   els.nextBtn.textContent = isGameOver() ? 'See the winner' : 'Next turn';
 }
 
-function cardItem(i, extraClass) {
+function cardItem(i, extraClass, note) {
   const s = song(i);
   const li = document.createElement('li');
   li.className = `tl-card ${extraClass || ''}`;
   const y = document.createElement('span');
   y.className = 'y';
   y.textContent = s.year;
+  const cover = document.createElement('span');
+  cover.className = 'cover';
+  cover.dataset.song = i;
+  showCover(cover, covers.get(i));
   const text = document.createElement('div');
   text.style.minWidth = '0';
   const t = document.createElement('div');
@@ -481,9 +585,9 @@ function cardItem(i, extraClass) {
   t.textContent = s.title;
   const a = document.createElement('div');
   a.className = 'a';
-  a.textContent = s.artist;
+  a.textContent = note ? `${note} · ${s.artist}` : s.artist;
   text.append(t, a);
-  li.append(y, text);
+  li.append(y, cover, text);
   return li;
 }
 
@@ -529,6 +633,14 @@ function renderTimeline(player, s, revealed) {
     }
   }
   els.timeline.replaceChildren(...items);
+
+  // A song just placed wrongly is already shown in the timeline above, so it
+  // joins this list from the next turn. Older saved games have no list.
+  const wrong = (player.wrong || []).filter((i) => !(revealed && i === game.current)).sort(byYear);
+  els.missedPanel.hidden = !wrong.length;
+  els.missedTitle.textContent = `Missed songs (${wrong.length})`;
+  els.missedList.replaceChildren(...wrong.map((i) => cardItem(i)));
+  loadCovers(game.players.flatMap((p) => [...p.cards, ...(p.wrong || [])]));
 }
 
 const points = (guess, year) => {
@@ -628,7 +740,10 @@ els.lockBtn.addEventListener('click', () => {
     const good = (before === undefined || SONGS[before][0] <= s.year)
       && (after === undefined || SONGS[after][0] >= s.year);
     if (good) player.cards.push(game.current);
-    else player.missed = (player.missed || 0) + 1;
+    else {
+      player.missed = (player.missed || 0) + 1;
+      player.wrong = [...(player.wrong || []), game.current];
+    }
     game.result = { good, text: good ? 'Nailed it! The card is yours.' : 'Not quite. The card goes back.' };
     // As in Hitster: once someone reaches the target, everyone else gets one
     // last turn before the game ends.
@@ -644,6 +759,9 @@ els.lockBtn.addEventListener('click', () => {
     game.players.forEach((p, i) => {
       p.score += scores[i];
       if (!scores[i]) p.missed = (p.missed || 0) + 1;
+      const list = scores[i] ? 'scored' : 'wrong';
+      p[list] = [...(p[list] || []), game.current];
+      p.guessed = { ...p.guessed, [game.current]: game.guesses[i] };
     });
     const exact = game.players.filter((_, i) => scores[i] === 3).map((p) => p.name);
     game.result = {
@@ -708,6 +826,54 @@ els.confirmDialog.addEventListener('close', () => {
 
 // ---- Winner ----
 
+// A card whose song plays when it's tapped. The cover is a button, so it also
+// works from a keyboard; its taps reach the card like any other.
+function playableCard(i, note) {
+  const card = cardItem(i, 'playable', note);
+  const cover = document.createElement('button');
+  cover.type = 'button';
+  cover.className = 'cover';
+  cover.dataset.song = i;
+  showCover(cover, covers.get(i));
+  card.querySelector('.cover').replaceWith(cover);
+  markPlaying(card, false);
+  card.addEventListener('click', () => {
+    card.querySelector('.a').textContent = note ? `${note} · ${song(i).artist}` : song(i).artist;
+    toggleReplay(card, i);
+  });
+  return card;
+}
+
+// A player's songs, shown when their name is tapped on the winner screen.
+function playerSongs(p, mode) {
+  const groups = mode === 'timeline'
+    ? [['Timeline', p.cards, 'right'], ['Missed', p.wrong, 'wrong']]
+    : [['Scored points', p.scored, 'right'], ['Missed', p.wrong, 'wrong']];
+  const box = document.createElement('div');
+  box.className = 'player-songs';
+  for (const [label, songs, kind] of groups) {
+    if (!songs || !songs.length) continue;
+    const title = document.createElement('p');
+    title.className = `panel-title ${kind}`;
+    title.textContent = `${label} (${songs.length})`;
+    const list = document.createElement('ol');
+    list.className = 'timeline';
+    list.append(...[...songs].sort(byYear).map((i) => {
+      const guess = mode === 'year' && p.guessed && p.guessed[i];
+      return playableCard(i, guess ? `Guessed ${guess}` : '');
+    }));
+    box.append(title, list);
+  }
+  // Games saved before songs were recorded have nothing to list.
+  if (!box.children.length) {
+    const none = document.createElement('p');
+    none.className = 'help';
+    none.textContent = 'No songs to show.';
+    box.append(none);
+  }
+  return box;
+}
+
 function renderWin() {
   const game = state.game;
   const scoreOf = (p) => (game.mode === 'timeline' ? p.cards.length : p.score);
@@ -731,7 +897,15 @@ function renderWin() {
     const right = document.createElement('span');
     right.className = 'standing-scores';
     right.append(pts, missed);
-    li.append(name, right);
+    const details = document.createElement('details');
+    const summary = document.createElement('summary');
+    summary.append(name, right);
+    details.append(summary, playerSongs(p, game.mode));
+    details.addEventListener('toggle', () => {
+      if (details.open) loadCovers([...p.cards, ...(p.scored || []), ...(p.wrong || [])]);
+      else if (replayCard && details.contains(replayCard)) stopReplay();
+    });
+    li.append(details);
     return li;
   }));
   show(els.winScreen);

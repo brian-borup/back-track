@@ -26,6 +26,14 @@ node tools/resolve-ids.js
 
 This looks up each song's Apple Music track id (so the app plays the original recording and not a cover) and rebuilds `songs.js`. Lookups are cached in `tools/ids-cache.json`, so only new songs are searched. Apple allows about 20 searches a minute, so a full rebuild takes around half an hour. At the end the script lists songs it couldn't find and any years that look wrong.
 
+## Art
+
+The app icon and all the art in the app are drawn in `tools/art/art.html`. After changing it, run this on Windows to redraw the images in `icons` (it uses Microsoft Edge and needs an internet connection for the lettering font):
+
+```
+pwsh tools/art/render.ps1
+```
+
 ## Developing
 
 Plain HTML, CSS and JavaScript, no build step.
